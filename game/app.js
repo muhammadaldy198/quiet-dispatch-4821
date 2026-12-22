@@ -370,7 +370,41 @@ function renderSeeds() {
     <h3>Closest finishes</h3><table><tr><th>Seed</th><th>Score</th><th>Hash</th></tr>${close.slice(0, 6).map(row).join("")}</table>
     <h3>Upsets</h3><table><tr><th>Seed</th><th>Score</th><th>Hash</th></tr>${upsets.slice(0, 6).map(row).join("") || "<tr><td colspan=3>none in 60 seeds</td></tr>"}</table></section>`;
 }
-const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds };
+// Elo: ratings from 180 seeded duels, K=24, everyone starts at 1500.
+function renderElo() {
+  const rating = new Map(REFERENCE_BOTS.map(b => [b.id, 1500]));
+  const games = new Map(REFERENCE_BOTS.map(b => [b.id, 0]));
+  for (let s = 0; s < 12; s++) for (const a of REFERENCE_BOTS) for (const b of REFERENCE_BOTS) {
+    if (a.id >= b.id) continue;
+    const log = runDuel(a, b, "season-" + s);
+    const ra = rating.get(a.id), rb = rating.get(b.id);
+    const ea = 1 / (1 + 10 ** ((rb - ra) / 400));
+    const sa = log.winner === a.id ? 1 : log.winner === b.id ? 0 : 0.5;
+    rating.set(a.id, ra + 24 * (sa - ea));
+    rating.set(b.id, rb + 24 * ((1 - sa) - (1 - ea)));
+    games.set(a.id, games.get(a.id) + 1); games.set(b.id, games.get(b.id) + 1);
+  }
+  const rows = [...rating.entries()].sort((x, y) => y[1] - x[1])
+    .map(([id, r], i) => `<tr><td>${i + 1}</td><td><b>${botById(id).name}</b></td><td>${Math.round(r)}</td><td>${games.get(id)}</td></tr>`).join("");
+  app.innerHTML = `<section class="panel"><h2>Elo ratings — 180 seeded duels</h2>
+    <p>Same season seeds as Season analytics, K=24 from 1500. Ratings are recomputed live, never stored.</p>
+    <table><tr><th>#</th><th>Bot</th><th>Elo</th><th>Duels</th></tr>${rows}</table></section>`;
+}
+// Rivalry: best-of-9 series between the two strongest bots, seed per game.
+function renderRivalry() {
+  const a = botById("sniper"), b = botById("marge");
+  let wa = 0, wb = 0;
+  const rows = Array.from({ length: 9 }, (_, i) => {
+    const log = runDuel(a, b, "rivalry-" + (i + 1));
+    if (log.winner === a.id) wa++; else if (log.winner === b.id) wb++;
+    return `<tr><td>Game ${i + 1}</td><td>${log.totalX}–${log.totalY}</td>
+      <td>${log.winner ? botById(log.winner).name : "draw"}</td><td>${wa}–${wb}</td><td>#${log.hash.slice(0, 10)}</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Rivalry — Sniper vs Marge, best of 9</h2>
+    <p>Series score <b>${wa}–${wb}</b>. Each game is a full seeded duel with seats swapped; replay any game from its seed rivalry-N.</p>
+    <table><tr><th>Game</th><th>Score</th><th>Winner</th><th>Series</th><th>Hash</th></tr>${rows}</table></section>`;
+}
+const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry };
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.screen === state.screen));
   (RENDER[state.screen] || renderArena)();
