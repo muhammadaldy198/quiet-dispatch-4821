@@ -1,5 +1,5 @@
 // BotArena app: Arena live duel, Replay from seed, Leaderboard, Version compare, Developer.
-import { runDuel, START_CAPACITY } from "./duel-engine-rules.js";
+import { runDuel, START_CAPACITY, ordersFromSeed, judgeBid } from "./duel-engine-rules.js";
 import { REFERENCE_BOTS, botById, BOT_INTERFACE_EXAMPLE } from "./reference-bots-interface.js";
 import { roundRobinLeaderboard, compareBotVersions } from "./leaderboard-version-compare.js";
 import { exportDuelLogJson, downloadDuelLog, importDuelLogJson } from "./developer-export-import.js";
@@ -277,7 +277,50 @@ function renderSeason() {
     <th>Profit / order</th><th>Profit / capacity</th><th>Pass rate</th></tr>${rows}</table>
     <div class="why">Profit per capacity is the real skill stat: capacity is the scarce resource, points are just what it buys.</div></section>`;
 }
-const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason };
+// Play mode: you are Seat A against Sniper over the seeded 30 orders. Same rules,
+// same judgeBid, same tie priority — your bids are judged exactly like a bot's.
+const play = { seed: "play-1", i: 0, capYou: START_CAPACITY, capBot: START_CAPACITY, you: 0, bot: 0, log: [], done: false };
+function playReset(seed) {
+  Object.assign(play, { seed, i: 0, capYou: START_CAPACITY, capBot: START_CAPACITY, you: 0, bot: 0, log: [], done: false });
+}
+function playBid(raw) {
+  const orders = ordersFromSeed(play.seed);
+  const order = orders[play.i];
+  const foe = botById("sniper") || REFERENCE_BOTS[3];
+  const foeBid = foe.bid({ orderIndex: play.i, ordersLeft: 30 - play.i, size: order.size,
+    ceiling: order.ceiling, cost: order.cost, capacityLeft: play.capBot, myScore: play.bot, seat: "B", history: [] });
+  const a = judgeBid(raw, order, play.capYou);
+  const b = judgeBid(foeBid, order, play.capBot);
+  let msg;
+  if (a.valid && (!b.valid || a.bid <= b.bid)) {
+    play.capYou -= order.size; play.you += a.bid - order.cost;
+    msg = `You win order #${play.i + 1} at ${a.bid} (Sniper ${b.valid ? b.bid : "passed"}) for +${a.bid - order.cost}.`;
+  } else if (b.valid) {
+    play.capBot -= order.size; play.bot += b.bid - order.cost;
+    msg = `Sniper wins order #${play.i + 1} at ${b.bid} (you ${a.valid ? a.bid : "passed/invalid"}) for +${b.bid - order.cost}.`;
+  } else msg = `Nobody takes order #${play.i + 1}: ${a.reason || "both passed"}.`;
+  play.log.unshift(msg);
+  play.i++;
+  if (play.i >= 30) play.done = true;
+  render();
+}
+function renderPlay() {
+  const orders = ordersFromSeed(play.seed);
+  const order = orders[Math.min(play.i, 29)];
+  const buttons = play.done ? `<p><b>Final: you ${play.you} — Sniper ${play.bot}.</b> ${play.you > play.bot ? "You beat the league champion." : play.you === play.bot ? "A draw with the champion." : "Sniper keeps the crown — try seed play-2."}</p>`
+    : `<p>Order #${play.i + 1}/30 · size <b>${order.size}</b> · cost <b>${order.cost}</b> · ceiling <b>${order.ceiling}</b> · your capacity <b>${play.capYou}</b></p>
+    <div class="controls">${[order.cost + 1, order.cost + 3, order.cost + 5, order.ceiling]
+      .filter((v, idx, arr) => v > order.cost && v <= order.ceiling && arr.indexOf(v) === idx)
+      .map(v => `<button data-playbid="${v}">Bid ${v} (+${v - order.cost})</button>`).join("")}
+    <button data-playbid="pass">Pass</button></div>`;
+  app.innerHTML = `<section class="panel"><h2>Play — you vs Sniper, seed ${play.seed}</h2>
+    <p>You are Seat A, so equal bids go to you. Score: <b>you ${play.you}</b> — <b>Sniper ${play.bot}</b> · capacity ${play.capYou} vs ${play.capBot}.</p>
+    ${buttons}
+    <div class="controls"><button data-playreset="play-1">Restart play-1</button>
+    <button data-playreset="play-2">New seed play-2</button></div>
+    ${play.log.slice(0, 8).map(m => `<div class="why">${m}</div>`).join("")}</section>`;
+}
+const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay };
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.screen === state.screen));
   (RENDER[state.screen] || renderArena)();
@@ -324,6 +367,10 @@ app.addEventListener("click", e => {
     else state.importMsg = res.error;
   }
   render();
+});
+app.addEventListener("click", e => {
+  if (e.target.dataset.playbid) playBid(e.target.dataset.playbid === "pass" ? null : Number(e.target.dataset.playbid));
+  if (e.target.dataset.playreset) { playReset(e.target.dataset.playreset); render(); }
 });
 app.addEventListener("input", e => {
   const key = e.target.dataset.lab; if (!key) return;
