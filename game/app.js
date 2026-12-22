@@ -195,7 +195,36 @@ function renderLab() {
 };</pre>
     <div class="why">Same seeds every time, so slider changes are honest A/B tests — replay any lab duel from its seed.</div></section>`;
 }
-const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab };
+// Tournament: single-elimination cup over seeded duels, plus the full head-to-head
+// matrix. Every match carries its seed and hash, so any result replays in Replay.
+function cupMatch(a, b, seed) {
+  const log = runDuel(a, b, seed);
+  const winner = log.winner ? botById(log.winner) : (log.totalX >= log.totalY ? a : b);
+  return { a, b, seed, log, winner };
+}
+function renderCup() {
+  const [sprint, marge, taktik, sniper, zufall, taktikV1] = REFERENCE_BOTS;
+  const qf = [cupMatch(sniper, zufall, "cup-qf1"), cupMatch(marge, sprint, "cup-qf2"), cupMatch(taktik, taktikV1, "cup-qf3")];
+  const sf = [cupMatch(qf[0].winner, qf[1].winner, "cup-sf1"), cupMatch(qf[2].winner, marge, "cup-sf2")];
+  const fin = cupMatch(sf[0].winner, sf[1].winner, "cup-final");
+  const card = (label, m) => `<div class="stat"><b>${label}</b><br>${m.a.name} ${m.log.totalX} — ${m.log.totalY} ${m.b.name}<br>
+    seed <b>${m.seed}</b> · hash <b>#${m.log.hash.slice(0, 10)}</b><br>→ <b>${m.winner.name}</b> advances</div>`;
+  const matrix = REFERENCE_BOTS.map(a => `<tr><td><b>${a.name}</b></td>${REFERENCE_BOTS.map(b => {
+    if (a.id === b.id) return "<td>—</td>";
+    const log = runDuel(a, b, "matrix-1");
+    return `<td class="${log.winner === a.id ? "hl" : ""}">${log.totalX}–${log.totalY}</td>`;
+  }).join("")}</tr>`).join("");
+  app.innerHTML = `<section class="panel"><h2>Tournament — seeded single-elimination cup</h2>
+    <p>Every match is a full duel: 30 orders, seats swapped, replayable from its seed. Champion: <b>${fin.winner.name}</b>.</p>
+    <h3>Quarter-finals</h3><div class="grid3">${qf.map((m, i) => card("QF" + (i + 1), m)).join("")}</div>
+    <h3>Semi-finals</h3><div class="grid3">${sf.map((m, i) => card("SF" + (i + 1), m)).join("")}
+    <div class="stat"><b>FINAL</b><br>${fin.a.name} ${fin.log.totalX} — ${fin.log.totalY} ${fin.b.name}<br>
+    seed <b>${fin.seed}</b> · hash <b>#${fin.log.hash.slice(0, 10)}</b><br>🏆 <b>${fin.winner.name}</b></div></div>
+    <h3>Head-to-head matrix (seed matrix-1, row bot score first)</h3>
+    <table><tr><th></th>${REFERENCE_BOTS.map(b => `<th>${b.name}</th>`).join("")}</tr>${matrix}</table>
+    <div class="why">No result here is a claim: open Replay, type the seed, pick the two bots, and the hash must match.</div></section>`;
+}
+const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup };
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.screen === state.screen));
   (RENDER[state.screen] || renderArena)();
