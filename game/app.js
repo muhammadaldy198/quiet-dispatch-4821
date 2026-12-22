@@ -146,7 +146,56 @@ function renderAudit() {
     </table>
     <div class="why">Replay any duel from its seed and the duel-log hash must match — that is the whole arena in one check.</div></section>`;
 }
-const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit };
+// Bot lab: build your own bot with three sliders, test it against the whole league
+// on fixed seeds, then copy the generated bid(state) code into your own bot file.
+const lab = { margin: 4, scarcity: 6, aggression: 5 };
+function labBot() {
+  return {
+    id: "lab-bot", name: "Your lab bot", blurb: "slider-built",
+    bid(s) {
+      if (s.capacityLeft < s.size || s.ceiling <= s.cost) return null;
+      const late = s.ordersLeft <= 6 ? lab.aggression : 0;
+      const scarce = s.capacityLeft <= 8 ? lab.scarcity : 0;
+      const bid = Math.min(s.ceiling, s.cost + lab.margin + scarce - late);
+      return bid > s.cost ? bid : null;
+    },
+  };
+}
+function renderLab() {
+  const me = labBot();
+  let wins = 0, draws = 0, losses = 0, mine = 0, theirs = 0;
+  const rows = REFERENCE_BOTS.map(opp => {
+    let w = 0, d = 0, l = 0, mf = 0, of = 0;
+    for (const seed of ["lab-1", "lab-2", "lab-3", "lab-4"]) {
+      const log = runDuel(me, opp, seed);
+      mf += log.totalX; of += log.totalY;
+      if (log.winner === me.id) w++; else if (log.winner === opp.id) l++; else d++;
+    }
+    wins += w; draws += d; losses += l; mine += mf; theirs += of;
+    return `<tr><td><b>${opp.name}</b></td><td>${w}W ${d}D ${l}L</td><td>${mf}–${of}</td><td>${mf - of >= 0 ? "+" : ""}${mf - of}</td></tr>`;
+  }).join("");
+  const slider = (key, label, hint) => `<label>${label} <b>${lab[key]}</b><br>
+    <input type="range" min="0" max="12" value="${lab[key]}" data-lab="${key}"><br><span>${hint}</span></label>`;
+  app.innerHTML = `<section class="panel"><h2>Bot lab — build a bot, test it against the league</h2>
+    <p>Three sliders define a real <code>bid(state)</code> bot. It just played ${REFERENCE_BOTS.length * 4} seeded duels against every built-in bot: <b>${wins}W ${draws}D ${losses}L</b>, score ${mine}–${theirs}.</p>
+    <div class="controls">${slider("margin", "Margin over cost", "profit demanded per order")}
+    ${slider("scarcity", "Scarcity reserve", "extra margin when capacity runs low")}
+    ${slider("aggression", "Late aggression", "margin given up in the last 6 orders")}</div>
+    <table><tr><th>Opponent</th><th>Record (4 seeds)</th><th>Score for–against</th><th>Diff</th></tr>${rows}</table>
+    <h3>Your bot as code — paste into reference-bots-interface.js</h3>
+    <pre>export const labBot = {
+  id: "lab-bot", name: "Your lab bot", blurb: "margin ${lab.margin}, scarcity ${lab.scarcity}, aggression ${lab.aggression}",
+  bid(s) {
+    if (s.capacityLeft &lt; s.size || s.ceiling &lt;= s.cost) return null;
+    const late = s.ordersLeft &lt;= 6 ? ${lab.aggression} : 0;
+    const scarce = s.capacityLeft &lt;= 8 ? ${lab.scarcity} : 0;
+    const bid = Math.min(s.ceiling, s.cost + ${lab.margin} + scarce - late);
+    return bid &gt; s.cost ? bid : null;
+  },
+};</pre>
+    <div class="why">Same seeds every time, so slider changes are honest A/B tests — replay any lab duel from its seed.</div></section>`;
+}
+const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab };
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.screen === state.screen));
   (RENDER[state.screen] || renderArena)();
@@ -193,6 +242,10 @@ app.addEventListener("click", e => {
     else state.importMsg = res.error;
   }
   render();
+});
+app.addEventListener("input", e => {
+  const key = e.target.dataset.lab; if (!key) return;
+  lab[key] = Number(e.target.value); render();
 });
 if (state.screen === "replay") state.replayStep = Number(q.get("step") || 23);
 render();
