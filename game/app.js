@@ -320,7 +320,57 @@ function renderPlay() {
     <button data-playreset="play-2">New seed play-2</button></div>
     ${play.log.slice(0, 8).map(m => `<div class="why">${m}</div>`).join("")}</section>`;
 }
-const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay };
+// Commentary: generated play-by-play of a seeded duel, turning points called out.
+function renderCast() {
+  const log = runDuel(botById("sniper"), botById("marge"), "cast-1");
+  let lead = null;
+  const lines = log.rows.map(r => {
+    const now = r.scoreA === r.scoreB ? null : r.scoreA > r.scoreB ? "A" : "B";
+    const flip = now && lead && now !== lead ? " Lead changes hands!" : "";
+    if (now) lead = now;
+    const head = r.winner
+      ? `${botById(r.winner).name} takes order #${r.order + 1} (${r.size}u) at ${r.winnerSeat === "A" ? r.bidA : r.bidB}, +${r.profit}.`
+      : `Order #${r.order + 1} goes begging — ${r.cost >= r.ceiling ? "impossible at this ceiling" : "both bots pass"}.`;
+    return `<div class="why"><b>${r.playing === 1 ? "1st" : "2nd"} · #${r.order + 1}</b> ${head} Score ${r.scoreA}–${r.scoreB}, capacity ${r.capacityA}/${r.capacityB}.${flip}</div>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Commentary — Sniper vs Marge, seed cast-1</h2>
+    <p>Final ${log.totalX}–${log.totalY}, hash <b>#${log.hash.slice(0, 10)}</b>. Every line is generated from the duel log, so the story replays exactly.</p>${lines}</section>`;
+}
+// Planner: knapsack upper bound — the most profit 24 capacity could extract from
+// these 30 orders if you won everything you picked at ceiling price.
+function renderPlanner() {
+  const orders = ordersFromSeed("duel-7").filter(o => o.ceiling > o.cost);
+  const dp = Array(START_CAPACITY + 1).fill(0);
+  for (const o of orders) for (let c = START_CAPACITY; c >= o.size; c--)
+    dp[c] = Math.max(dp[c], dp[c - o.size] + (o.ceiling - o.cost));
+  const bound = Math.max(...dp);
+  const rows = REFERENCE_BOTS.map(b => {
+    const log = runDuel(b, botById("sniper"), "duel-7");
+    const pct = Math.round(100 * log.totalX / (2 * bound));
+    return `<tr><td><b>${b.name}</b></td><td>${log.totalX}</td><td>${pct}% of bound</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Capacity planner — seed duel-7</h2>
+    <p>Knapsack bound: with 24 capacity and perfect picks at ceiling price, one playing can extract at most <b>${bound}</b> profit. Two playings bound a duel at <b>${2 * bound}</b>. No bot can beat arithmetic.</p>
+    <table><tr><th>Bot (vs Sniper, duel-7)</th><th>Score</th><th>Efficiency</th></tr>${rows}</table>
+    <div class="why">The gap to the bound is the price of sealed bids: you pay for orders the rival would have passed on.</div></section>`;
+}
+// Seed explorer: scan seeds for the closest duels and the biggest upsets.
+function renderSeeds() {
+  const close = [], upsets = [];
+  for (let s = 0; s < 60; s++) {
+    const seed = "explore-" + s;
+    const log = runDuel(botById("sniper"), botById("zufall-fix"), seed);
+    close.push({ seed, diff: Math.abs(log.totalX - log.totalY), x: log.totalX, y: log.totalY, hash: log.hash });
+    if (log.winner === "zufall-fix") upsets.push({ seed, x: log.totalX, y: log.totalY, hash: log.hash });
+  }
+  close.sort((a, b) => a.diff - b.diff);
+  const row = r => `<tr><td><b>${r.seed}</b></td><td>${r.x}–${r.y}</td><td>#${r.hash.slice(0, 10)}</td></tr>`;
+  app.innerHTML = `<section class="panel"><h2>Seed explorer — Sniper vs Zufall-fix, 60 seeds</h2>
+    <p>Closest duels found by scanning seeds; type any seed into Replay to watch it. Zufall-fix upsets: <b>${upsets.length}/60</b>.</p>
+    <h3>Closest finishes</h3><table><tr><th>Seed</th><th>Score</th><th>Hash</th></tr>${close.slice(0, 6).map(row).join("")}</table>
+    <h3>Upsets</h3><table><tr><th>Seed</th><th>Score</th><th>Hash</th></tr>${upsets.slice(0, 6).map(row).join("") || "<tr><td colspan=3>none in 60 seeds</td></tr>"}</table></section>`;
+}
+const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds };
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.screen === state.screen));
   (RENDER[state.screen] || renderArena)();
