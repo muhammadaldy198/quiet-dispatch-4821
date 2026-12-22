@@ -44,3 +44,7 @@ footer{color:#bcd3da;text-align:center;padding:8px 20px 18px;font-size:13px}
 @media(max-width:900px){.board,.grid2,.grid3{grid-template-columns:1fr}.seedhash .val{font-size:32px}}
 
 table.compact td,table.compact th{padding:3px 8px;font-size:13.5px}
+.bidtrack{position:relative;min-width:280px;height:22px}
+.bidrange{position:absolute;top:8px;height:6px;background:#e8dcc0;border-radius:3px}
+.bidmark{position:absolute;top:3px;width:4px;height:16px;border-radius:2px}
+.bidmark.a{background:#1f7a6d}.bidmark.b{background:#c2541f}

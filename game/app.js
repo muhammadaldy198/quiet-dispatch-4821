@@ -224,7 +224,27 @@ function renderCup() {
     <table><tr><th></th>${REFERENCE_BOTS.map(b => `<th>${b.name}</th>`).join("")}</tr>${matrix}</table>
     <div class="why">No result here is a claim: open Replay, type the seed, pick the two bots, and the hash must match.</div></section>`;
 }
-const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup };
+// Bid map: every order of a duel plotted as cost→ceiling range with both sealed
+// bids, so shading, passes, impossible orders and tie wins read at a glance.
+function renderBidmap() {
+  const log = runDuel(botById("zufall-fix") || REFERENCE_BOTS[4], botById("marge") || REFERENCE_BOTS[1], "duel-7");
+  const max = 30;
+  const bar = (v, cls, label) => v == null ? "" :
+    `<span class="bidmark ${cls}" style="left:${(v / max) * 100}%" title="${label} ${v}"></span>`;
+  const rows = log.rows.slice(0, 30).map(r => `<tr>
+    <td>#${r.order + 1}</td><td>${r.size}u</td>
+    <td class="bidtrack"><span class="bidrange" style="left:${(r.cost / max) * 100}%;width:${Math.max(0, ((r.ceiling - r.cost) / max) * 100)}%"></span>
+    ${bar(r.bidA, "a", "Seat A bid")}${bar(r.bidB, "b", "Seat B bid")}</td>
+    <td>${r.cost}→${r.ceiling}</td><td>${r.bidA ?? "pass"} / ${r.bidB ?? "pass"}</td>
+    <td>${r.winner ? `${botById(r.winner).name} +${r.profit}` : "nobody"}</td></tr>`).join("");
+  const won = log.rows.filter(r => r.winner).length;
+  const ties = log.rows.filter(r => r.validA && r.validB && r.bidA === r.bidB).length;
+  app.innerHTML = `<section class="panel"><h2>Bid map — seed duel-7, first playing</h2>
+    <p>Each track is one order: the pale range runs cost→ceiling, teal marks Seat A, orange Seat B. A mark left of the range loses money, right of it breaks the ceiling, no mark is a pass. ${won}/30 orders claimed, ${ties} equal-bid ties to Seat A, hash <b>#${log.hash.slice(0, 10)}</b>.</p>
+    <table><tr><th>Order</th><th>Size</th><th>Cost → ceiling, with both bids</th><th>Range</th><th>Bids A/B</th><th>Winner</th></tr>${rows}</table>
+    <div class="why">Impossible orders (cost at or above ceiling) show an empty range — both bots must pass, and the map proves nobody was robbed.</div></section>`;
+}
+const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap };
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.screen === state.screen));
   (RENDER[state.screen] || renderArena)();
