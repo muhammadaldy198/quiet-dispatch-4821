@@ -244,7 +244,40 @@ function renderBidmap() {
     <table><tr><th>Order</th><th>Size</th><th>Cost → ceiling, with both bids</th><th>Range</th><th>Bids A/B</th><th>Winner</th></tr>${rows}</table>
     <div class="why">Impossible orders (cost at or above ceiling) show an empty range — both bots must pass, and the map proves nobody was robbed.</div></section>`;
 }
-const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap };
+// Season analytics: 180 seeded duels aggregated per bot — win rate, profit per
+// claimed order, capacity actually spent, and how often each bot passes.
+function renderSeason() {
+  const stats = new Map(REFERENCE_BOTS.map(b => [b.id,
+    { bot: b, duels: 0, wins: 0, score: 0, claimed: 0, profit: 0, spent: 0, passes: 0, orders: 0 }]));
+  let duels = 0;
+  for (let s = 0; s < 12; s++) for (const a of REFERENCE_BOTS) for (const b of REFERENCE_BOTS) {
+    if (a.id >= b.id) continue;
+    const log = runDuel(a, b, "season-" + s); duels++;
+    for (const [bot, total] of [[a, log.totalX], [b, log.totalY]]) {
+      const st = stats.get(bot.id); st.duels++; st.score += total;
+      if (log.winner === bot.id) st.wins++;
+    }
+    for (const r of log.rows) {
+      for (const [seatBot, bid] of [[r.seatA, r.bidA], [r.seatB, r.bidB]]) {
+        const st = stats.get(seatBot); if (!st) continue;
+        st.orders++; if (bid == null) st.passes++;
+      }
+      if (r.winner) { const st = stats.get(r.winner); st.claimed++; st.profit += r.profit; st.spent += r.size; }
+    }
+  }
+  const rows = [...stats.values()].sort((x, y) => y.wins - x.wins).map(st => `<tr>
+    <td><b>${st.bot.name}</b></td><td>${st.wins}/${st.duels} (${Math.round(100 * st.wins / st.duels)}%)</td>
+    <td>${(st.score / st.duels).toFixed(1)}</td><td>${st.claimed}</td>
+    <td>${(st.profit / Math.max(1, st.claimed)).toFixed(2)}</td>
+    <td>${(st.profit / Math.max(1, st.spent)).toFixed(2)}</td>
+    <td>${Math.round(100 * st.passes / Math.max(1, st.orders))}%</td></tr>`).join("");
+  app.innerHTML = `<section class="panel"><h2>Season analytics — ${duels} seeded duels</h2>
+    <p>Twelve seeds, every pairing, seats swapped inside each duel. Same seeds, same table, every load — change a bot and the season re-runs honestly.</p>
+    <table><tr><th>Bot</th><th>Duel wins</th><th>Avg score</th><th>Orders claimed</th>
+    <th>Profit / order</th><th>Profit / capacity</th><th>Pass rate</th></tr>${rows}</table>
+    <div class="why">Profit per capacity is the real skill stat: capacity is the scarce resource, points are just what it buys.</div></section>`;
+}
+const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason };
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.screen === state.screen));
   (RENDER[state.screen] || renderArena)();
