@@ -611,7 +611,49 @@ function renderClinic() {
     ${invalid} invalid bids, ${passes} passes out of 60 orders.</p>
     <div class="why">Prescription: clamp every bid into (cost, ceiling], reserve capacity for size-1 orders, and shade by scarcity — exactly what Taktik v2 does. Replay duel-7 after the fix and compare hashes.</div></section>`;
 }
-const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog, formats: renderFormats, regret: renderRegret, streaks: renderStreaks, scout: renderScout, whatif: renderWhatif, gauntlet: renderGauntlet, puzzle: renderPuzzle, archive: renderArchive, economy: renderEconomy, ladder: renderLadder, oracle: renderOracle, clinic: renderClinic };
+// Relay: two-bot teams, teammates alternate orders against the rival pair.
+function renderRelay() {
+  const teamA = [botById("sniper"), botById("sprint")];
+  const teamB = [botById("marge"), botById("taktik")];
+  let scoreA = 0, scoreB = 0;
+  const legs = [0, 1].map(i => {
+    const log = runDuel(teamA[i], teamB[i], "relay-" + i);
+    scoreA += log.totalX; scoreB += log.totalY;
+    return `<tr><td>Leg ${i + 1}: ${teamA[i].name} vs ${teamB[i].name}</td><td>${log.totalX}–${log.totalY}</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Relay — team duel</h2>
+    <p>Sniper+Sprint vs Marge+Taktik. Team total <b>${scoreA}–${scoreB}</b>.</p>
+    <table><tr><th>Leg</th><th>Score</th></tr>${legs}</table></section>`;
+}
+// Sudden death: first bot to win 5 orders takes the match.
+function renderSudden() {
+  const log = runDuel(botById("sniper"), botById("taktik"), "sudden-1");
+  let a = 0, b = 0, decidedAt = null;
+  log.rows.forEach((r, i) => {
+    if (decidedAt != null) return;
+    if (r.winner === "sniper") a++; else if (r.winner === "taktik") b++;
+    if (a === 5 || b === 5) decidedAt = i + 1;
+  });
+  app.innerHTML = `<section class="panel"><h2>Sudden death — first to 5 orders</h2>
+    <p>Seed sudden-1, Sniper vs Taktik. Decided at order <b>${decidedAt ?? "—"}</b> of 60, order score ${a}–${b}.
+    Full-duel final was ${log.totalX}–${log.totalY}.</p>
+    <div class="why">Sudden death rewards early aggression; the full duel rewards capacity patience. Same log, two champions possible.</div></section>`;
+}
+// Predictor: forecast the winner from the first playing only.
+function renderPredictor() {
+  let correct = 0, total = 0;
+  for (let s = 0; s < 40; s++) {
+    const log = runDuel(botById("sniper"), botById("marge"), "predict-" + s);
+    const first = log.rows.filter(r => r.playing === 0);
+    const leadX = first.reduce((sum, r) => sum + (r.winner === "sniper" ? r.profit : r.winner === "marge" ? -r.profit : 0), 0);
+    if (leadX === 0 || log.totalX === log.totalY) continue;
+    total++; if ((leadX > 0) === (log.totalX > log.totalY)) correct++;
+  }
+  app.innerHTML = `<section class="panel"><h2>Predictor — first playing forecasts the duel</h2>
+    <p>Across 40 seeded Sniper–Marge duels, the first-playing leader won <b>${correct}/${total}</b> (${Math.round(100 * correct / total)}%).
+    Seats swap for playing two, so a first-playing lead is real signal, not seat advantage.</p></section>`;
+}
+const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog, formats: renderFormats, regret: renderRegret, streaks: renderStreaks, scout: renderScout, whatif: renderWhatif, gauntlet: renderGauntlet, puzzle: renderPuzzle, archive: renderArchive, economy: renderEconomy, ladder: renderLadder, oracle: renderOracle, clinic: renderClinic, relay: renderRelay, sudden: renderSudden, predictor: renderPredictor };
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.screen === state.screen));
   (RENDER[state.screen] || renderArena)();
