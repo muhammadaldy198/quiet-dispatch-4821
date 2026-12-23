@@ -494,7 +494,47 @@ function renderStreaks() {
     <p>Final ${log.totalX}–${log.totalY}, hash <b>#${log.hash.slice(0, 10)}</b>. Longest winning streak: <b>${best.id ? botById(best.id).name : "none"} × ${best.n}</b> orders in a row.</p>
     <div class="why">Streaks are capacity stories: a run of small orders lets one bot spend while the rival waits for size.</div></section>`;
 }
-const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog, formats: renderFormats, regret: renderRegret, streaks: renderStreaks };
+// Scout: one-line scouting report per bot from its season numbers.
+function renderScout() {
+  const cards = REFERENCE_BOTS.map(b => {
+    let wins = 0, duels = 0, score = 0;
+    for (let s = 0; s < 12; s++) for (const o of REFERENCE_BOTS) {
+      if (o.id === b.id) continue;
+      const log = runDuel(b, o, "season-" + s);
+      duels++; score += log.totalX; if (log.winner === b.id) wins++;
+    }
+    return `<div class="stat"><b>${b.name}</b><br>${b.blurb}<br>${wins}/${duels} wins · avg ${(score / duels).toFixed(1)}</div>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Scout reports — season seeds</h2>
+    <p>Every card is recomputed from 60 seeded duels per bot. No stored stats, no stale numbers.</p>
+    <div class="grid3">${cards}</div></section>`;
+}
+// What-if: flip the closest order of a duel and show the new final.
+function renderWhatif() {
+  const log = runDuel(botById("sniper"), botById("marge"), "duel-7");
+  const close = log.rows.filter(r => r.winner && r.validA && r.validB)
+    .sort((x, y) => Math.abs(x.bidA - x.bidB) - Math.abs(y.bidA - y.bidB))[0];
+  const swing = close.profit * 2;
+  app.innerHTML = `<section class="panel"><h2>What-if — seed duel-7</h2>
+    <p>Closest contested order: #${close.order + 1}, bids ${close.bidA} vs ${close.bidB}, won by ${botById(close.winner).name} for +${close.profit}.</p>
+    <p>Actual final <b>${log.totalX}–${log.totalY}</b>. Flip that one order and the final swings ${swing} points to
+    <b>${close.winner === "sniper" ? log.totalX - close.profit : log.totalX + close.profit}–${close.winner === "marge" ? log.totalY - close.profit : log.totalY + close.profit}</b>.</p>
+    <div class="why">One integer bid is the whole duel. That is why tie priority and shading are first-class rules here.</div></section>`;
+}
+// Gauntlet: king-of-the-hill, champion stays on until beaten.
+function renderGauntlet() {
+  let champ = REFERENCE_BOTS[0]; const lines = [];
+  for (const challenger of REFERENCE_BOTS.slice(1)) {
+    const log = runDuel(champ, challenger, "gauntlet-" + challenger.id);
+    const winner = log.winner ? botById(log.winner) : champ;
+    lines.push(`<tr><td>${champ.name} vs ${challenger.name}</td><td>${log.totalX}–${log.totalY}</td><td><b>${winner.name}</b> holds</td></tr>`);
+    champ = winner;
+  }
+  app.innerHTML = `<section class="panel"><h2>Gauntlet — king of the hill</h2>
+    <p>Champion stays on, next bot challenges on its own seed. Final holder: <b>${champ.name}</b>.</p>
+    <table><tr><th>Match</th><th>Score</th><th>Holder</th></tr>${lines.join("")}</table></section>`;
+}
+const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog, formats: renderFormats, regret: renderRegret, streaks: renderStreaks, scout: renderScout, whatif: renderWhatif, gauntlet: renderGauntlet };
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.screen === state.screen));
   (RENDER[state.screen] || renderArena)();
