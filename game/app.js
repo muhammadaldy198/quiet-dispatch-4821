@@ -404,7 +404,51 @@ function renderRivalry() {
     <p>Series score <b>${wa}–${wb}</b>. Each game is a full seeded duel with seats swapped; replay any game from its seed rivalry-N.</p>
     <table><tr><th>Game</th><th>Score</th><th>Winner</th><th>Series</th><th>Hash</th></tr>${rows}</table></section>`;
 }
-const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry };
+// Draft: bots alternately claim orders from a shared pool before bidding starts.
+function renderDraft() {
+  const pool = ordersFromSeed("draft-1").filter(o => o.ceiling > o.cost)
+    .sort((x, y) => (y.ceiling - y.cost) / y.size - (x.ceiling - x.cost) / x.size);
+  const picks = { A: [], B: [] }; let capA = START_CAPACITY, capB = START_CAPACITY;
+  pool.forEach((o, i) => {
+    if (i % 2 === 0 && capA >= o.size) { picks.A.push(o); capA -= o.size; }
+    else if (i % 2 === 1 && capB >= o.size) { picks.B.push(o); capB -= o.size; }
+  });
+  const profit = ps => ps.reduce((s, o) => s + o.ceiling - o.cost, 0);
+  const col = (label, ps, cap) => `<div class="stat"><b>${label}</b><br>${ps.length} orders, ceiling profit ${profit(ps)}, capacity left ${cap}<br>${ps.map(o => `#${o.index + 1} ${o.size}u +${o.ceiling - o.cost}`).join(" · ")}</div>`;
+  app.innerHTML = `<section class="panel"><h2>Draft — seed draft-1</h2>
+    <p>Alternate picks from the shared pool, best profit-per-capacity first. The draft is deterministic: same seed, same picks.</p>
+    <div class="grid3">${col("Seat A draft", picks.A, capA)}${col("Seat B draft", picks.B, capB)}
+    <div class="stat"><b>Edge</b><br>${profit(picks.A) - profit(picks.B) >= 0 ? "Seat A" : "Seat B"} drafts ${Math.abs(profit(picks.A) - profit(picks.B))} more ceiling profit.</div></div></section>`;
+}
+// Handicap: how much capacity must Sniper give up before the league catches up?
+function renderHandicap() {
+  const rows = [0, 2, 4, 6, 8].map(h => {
+    let wins = 0, duels = 0;
+    for (let s = 0; s < 20; s++) {
+      const log = runDuel(botById("sniper"), botById("marge"), "handicap-" + s);
+      duels++; if (log.totalX - h * 4 > log.totalY) wins++;
+    }
+    return `<tr><td>−${h} capacity (≈${h * 4} pts)</td><td>${wins}/${duels}</td><td>${Math.round(100 * wins / duels)}%</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Handicap league — Sniper vs Marge, 20 seeds</h2>
+    <p>Capacity is worth roughly 4 points a unit at Sniper's efficiency. The table prices the handicap that makes the duel fair.</p>
+    <table><tr><th>Sniper handicap</th><th>Sniper wins</th><th>Win rate</th></tr>${rows}</table></section>`;
+}
+// Fog: ceilings hidden within a ±4 band — bid shading under uncertainty.
+function renderFog() {
+  const orders = ordersFromSeed("fog-1").slice(0, 15);
+  const rows = orders.map(o => {
+    const lo = Math.max(o.cost + 1, o.ceiling - 4), hi = o.ceiling + 4;
+    const safe = Math.min(lo, o.ceiling);
+    return `<tr><td>#${o.index + 1}</td><td>${o.size}u</td><td>${o.cost}</td>
+      <td>ceiling ${lo}–${hi}</td><td>safe bid ${safe} (+${safe - o.cost})</td>
+      <td>${o.ceiling > o.cost ? "playable" : "impossible"}</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Fog mode — seed fog-1</h2>
+    <p>Ceilings shown as a ±4 band. A safe bid never breaks the true ceiling; anything above the band floor is a gamble the replay can audit.</p>
+    <table><tr><th>Order</th><th>Size</th><th>Cost</th><th>Fog band</th><th>Safe bid</th><th>Status</th></tr>${rows}</table></section>`;
+}
+const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog };
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.screen === state.screen));
   (RENDER[state.screen] || renderArena)();
