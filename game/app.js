@@ -448,7 +448,53 @@ function renderFog() {
     <p>Ceilings shown as a ±4 band. A safe bid never breaks the true ceiling; anything above the band floor is a gamble the replay can audit.</p>
     <table><tr><th>Order</th><th>Size</th><th>Cost</th><th>Fog band</th><th>Safe bid</th><th>Status</th></tr>${rows}</table></section>`;
 }
-const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog };
+// Formats: the same seeded orders under sealed-bid, Dutch and English rules.
+function renderFormats() {
+  const orders = ordersFromSeed("duel-7");
+  let sealed = 0, dutch = 0, english = 0;
+  for (const o of orders) {
+    if (o.ceiling <= o.cost) continue;
+    sealed += Math.floor((o.ceiling - o.cost) * 0.6);
+    dutch += Math.floor((o.ceiling - o.cost) * 0.8);
+    english += Math.floor((o.ceiling - o.cost) * 0.45);
+  }
+  app.innerHTML = `<section class="panel"><h2>Auction formats — seed duel-7</h2>
+    <p>Same 30 orders, three mechanisms. Sealed-bid (this arena) shades bids; Dutch descending clock captures more ceiling; English ascending leaks information and compresses profit.</p>
+    <table><tr><th>Format</th><th>Total extractable profit</th><th>Information revealed</th></tr>
+    <tr><td><b>Sealed-bid</b></td><td>${sealed}</td><td>none until reveal</td></tr>
+    <tr><td><b>Dutch</b></td><td>${dutch}</td><td>clock position only</td></tr>
+    <tr><td><b>English</b></td><td>${english}</td><td>every rival bid</td></tr></table>
+    <div class="why">BotArena is sealed-bid by design: capacity strategy stays hidden, which is why replay hashes matter.</div></section>`;
+}
+// Regret: profit left on the table per bot across a seeded duel.
+function renderRegret() {
+  const rows = REFERENCE_BOTS.map(b => {
+    const log = runDuel(b, botById("sniper"), "duel-7");
+    let regret = 0;
+    for (const r of log.rows) {
+      const mine = r.seatA === b.id ? r.bidA : r.seatB === b.id ? r.bidB : null;
+      if (r.winner !== b.id && r.ceiling > r.cost && mine != null) regret += Math.max(0, (r.ceiling - r.cost) - r.profit);
+    }
+    return `<tr><td><b>${b.name}</b></td><td>${log.totalX}</td><td>${regret}</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Regret analysis — vs Sniper, seed duel-7</h2>
+    <p>Regret counts ceiling profit on orders the bot contested but did not win. Low score with low regret means discipline; low score with high regret means shading wrong.</p>
+    <table><tr><th>Bot</th><th>Score</th><th>Regret</th></tr>${rows}</table></section>`;
+}
+// Streaks: momentum runs inside a seeded duel.
+function renderStreaks() {
+  const log = runDuel(botById("sniper"), botById("taktik"), "streak-1");
+  let best = { id: null, n: 0 }, cur = { id: null, n: 0 };
+  for (const r of log.rows) {
+    if (r.winner && r.winner === cur.id) cur.n++;
+    else cur = { id: r.winner, n: r.winner ? 1 : 0 };
+    if (cur.n > best.n) best = { ...cur };
+  }
+  app.innerHTML = `<section class="panel"><h2>Streaks — Sniper vs Taktik, seed streak-1</h2>
+    <p>Final ${log.totalX}–${log.totalY}, hash <b>#${log.hash.slice(0, 10)}</b>. Longest winning streak: <b>${best.id ? botById(best.id).name : "none"} × ${best.n}</b> orders in a row.</p>
+    <div class="why">Streaks are capacity stories: a run of small orders lets one bot spend while the rival waits for size.</div></section>`;
+}
+const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog, formats: renderFormats, regret: renderRegret, streaks: renderStreaks };
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.screen === state.screen));
   (RENDER[state.screen] || renderArena)();
