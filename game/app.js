@@ -534,7 +534,48 @@ function renderGauntlet() {
     <p>Champion stays on, next bot challenges on its own seed. Final holder: <b>${champ.name}</b>.</p>
     <table><tr><th>Match</th><th>Score</th><th>Holder</th></tr>${lines.join("")}</table></section>`;
 }
-const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog, formats: renderFormats, regret: renderRegret, streaks: renderStreaks, scout: renderScout, whatif: renderWhatif, gauntlet: renderGauntlet };
+// Puzzle: five seeded orders, find the bid that beats the hidden rival.
+function renderPuzzle() {
+  const log = runDuel(botById("taktik"), botById("sniper"), "puzzle-1");
+  const rows = log.rows.filter(r => r.validA && r.validB).slice(0, 5)
+    .map(r => `<tr><td>#${r.order + 1}</td><td>${r.size}u</td><td>cost ${r.cost}</td><td>ceiling ${r.ceiling}</td>
+      <td>rival bid hidden</td><td>answer: bid ${Math.max(r.cost + 1, Math.min(r.bidB, r.ceiling))} or lower wins</td></tr>`).join("");
+  app.innerHTML = `<section class="panel"><h2>Bid puzzle — seed puzzle-1</h2>
+    <p>Five contested orders. The rival bid is hidden; the answer column shows the highest bid that still wins (lowest valid bid wins, ties to Seat A).</p>
+    <table><tr><th>Order</th><th>Size</th><th>Cost</th><th>Ceiling</th><th>Rival</th><th>Answer</th></tr>${rows}</table></section>`;
+}
+// Archive: hall-of-fame seeds — closest, biggest blowout, most ties.
+function renderArchive() {
+  let closest = null, blowout = null, ties = null;
+  for (let s = 0; s < 60; s++) {
+    const log = runDuel(botById("sniper"), botById("marge"), "archive-" + s);
+    const diff = Math.abs(log.totalX - log.totalY);
+    const tieCount = log.rows.filter(r => r.validA && r.validB && r.bidA === r.bidB).length;
+    if (!closest || diff < closest.diff) closest = { seed: "archive-" + s, diff, log };
+    if (!blowout || diff > blowout.diff) blowout = { seed: "archive-" + s, diff, log };
+    if (!ties || tieCount > ties.tieCount) ties = { seed: "archive-" + s, tieCount, log };
+  }
+  const card = (label, e, note) => `<div class="stat"><b>${label}</b><br>seed ${e.seed}<br>${e.log.totalX}–${e.log.totalY} · #${e.log.hash.slice(0, 10)}<br>${note}</div>`;
+  app.innerHTML = `<section class="panel"><h2>Archive — 60 seeds scanned live</h2>
+    <div class="grid3">${card("Closest duel", closest, "diff " + closest.diff)}${card("Biggest blowout", blowout, "diff " + blowout.diff)}${card("Most ties", ties, ties.tieCount + " equal bids")}</div>
+    <p>Replay any of them from its seed — the hash proves you got the same duel.</p></section>`;
+}
+// Economy: the price of one capacity unit across the season.
+function renderEconomy() {
+  const rows = REFERENCE_BOTS.map(b => {
+    let profit = 0, cap = 0;
+    for (let s = 0; s < 12; s++) {
+      const log = runDuel(b, botById("sniper"), "season-" + s);
+      profit += log.totalX;
+      cap += log.rows.filter(r => r.winner === b.id).reduce((sum, r) => sum + r.size, 0);
+    }
+    return `<tr><td><b>${b.name}</b></td><td>${profit}</td><td>${cap}</td><td>${cap ? (profit / cap).toFixed(2) : "—"}</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Capacity economy — season seeds</h2>
+    <p>Profit per capacity unit is the arena's exchange rate. Bots above the rate are buying orders cheap; below it, they are overpaying for size.</p>
+    <table><tr><th>Bot</th><th>Profit</th><th>Capacity spent</th><th>Profit / unit</th></tr>${rows}</table></section>`;
+}
+const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog, formats: renderFormats, regret: renderRegret, streaks: renderStreaks, scout: renderScout, whatif: renderWhatif, gauntlet: renderGauntlet, puzzle: renderPuzzle, archive: renderArchive, economy: renderEconomy };
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.screen === state.screen));
   (RENDER[state.screen] || renderArena)();
