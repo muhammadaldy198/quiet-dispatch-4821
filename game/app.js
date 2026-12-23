@@ -653,7 +653,45 @@ function renderPredictor() {
     <p>Across 40 seeded Sniper–Marge duels, the first-playing leader won <b>${correct}/${total}</b> (${Math.round(100 * correct / total)}%).
     Seats swap for playing two, so a first-playing lead is real signal, not seat advantage.</p></section>`;
 }
-const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog, formats: renderFormats, regret: renderRegret, streaks: renderStreaks, scout: renderScout, whatif: renderWhatif, gauntlet: renderGauntlet, puzzle: renderPuzzle, archive: renderArchive, economy: renderEconomy, ladder: renderLadder, oracle: renderOracle, clinic: renderClinic, relay: renderRelay, sudden: renderSudden, predictor: renderPredictor };
+// Marathon: 100 seeded duels, endurance table.
+function renderMarathon() {
+  const rows = REFERENCE_BOTS.map(b => {
+    let wins = 0, score = 0;
+    for (let s = 0; s < 100; s++) {
+      const log = runDuel(b, botById("sniper"), "marathon-" + s);
+      if (log.winner === b.id) wins++; score += log.totalX;
+    }
+    return `<tr><td><b>${b.name}</b></td><td>${wins}/100</td><td>${(score / 100).toFixed(1)}</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Marathon — 100 duels vs Sniper</h2>
+    <p>Endurance removes seed luck: a bot that wins here wins the mechanism, not the draw.</p>
+    <table><tr><th>Bot</th><th>Wins</th><th>Avg score</th></tr>${rows}</table></section>`;
+}
+// Mirror: a bot against itself — the draw invariant, proven live.
+function renderMirror() {
+  const rows = REFERENCE_BOTS.map(b => {
+    const log = runDuel(b, b, "mirror-1");
+    return `<tr><td><b>${b.name} vs itself</b></td><td>${log.totalX}–${log.totalY}</td><td>${log.winner ? botById(log.winner).name : "draw"}</td><td>#${log.hash.slice(0, 10)}</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Mirror match — seed mirror-1</h2>
+    <p>Identical bots must draw: same orders, seats swapped, capacity reset. Any other result would break the rules.</p>
+    <table><tr><th>Match</th><th>Score</th><th>Result</th><th>Hash</th></tr>${rows}</table></section>`;
+}
+// Tax: what a per-unit capacity tax does to the standings.
+function renderTax() {
+  const rows = [0, 1, 2, 3].map(tax => {
+    const scores = REFERENCE_BOTS.map(b => {
+      const log = runDuel(b, botById("sniper"), "duel-7");
+      const cap = log.rows.filter(r => r.winner === b.id).reduce((s, r) => s + r.size, 0);
+      return { name: b.name, net: log.totalX - tax * cap };
+    }).sort((x, y) => y.net - x.net);
+    return `<tr><td>tax ${tax}/unit</td><td>${scores.map(s => `${s.name} ${s.net}`).join(" · ")}</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Capacity tax — seed duel-7</h2>
+    <p>A tax on spent capacity punishes size-hungry bots and rewards small-order discipline. Watch the order flip as the tax rises.</p>
+    <table><tr><th>Tax</th><th>Net standings vs Sniper</th></tr>${rows}</table></section>`;
+}
+const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog, formats: renderFormats, regret: renderRegret, streaks: renderStreaks, scout: renderScout, whatif: renderWhatif, gauntlet: renderGauntlet, puzzle: renderPuzzle, archive: renderArchive, economy: renderEconomy, ladder: renderLadder, oracle: renderOracle, clinic: renderClinic, relay: renderRelay, sudden: renderSudden, predictor: renderPredictor, marathon: renderMarathon, mirror: renderMirror, tax: renderTax };
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.screen === state.screen));
   (RENDER[state.screen] || renderArena)();
