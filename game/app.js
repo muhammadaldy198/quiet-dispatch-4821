@@ -575,7 +575,43 @@ function renderEconomy() {
     <p>Profit per capacity unit is the arena's exchange rate. Bots above the rate are buying orders cheap; below it, they are overpaying for size.</p>
     <table><tr><th>Bot</th><th>Profit</th><th>Capacity spent</th><th>Profit / unit</th></tr>${rows}</table></section>`;
 }
-const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog, formats: renderFormats, regret: renderRegret, streaks: renderStreaks, scout: renderScout, whatif: renderWhatif, gauntlet: renderGauntlet, puzzle: renderPuzzle, archive: renderArchive, economy: renderEconomy };
+// Ladder: promotion ladder — beat the bot above you to climb.
+function renderLadder() {
+  const order = [...REFERENCE_BOTS].reverse();
+  const rows = order.slice(0, -1).map((b, i) => {
+    const above = order[i + 1];
+    const log = runDuel(b, above, "ladder-" + b.id);
+    return `<tr><td>${b.name} challenges ${above.name}</td><td>${log.totalX}–${log.totalY}</td>
+      <td>${log.winner === b.id ? "promoted" : log.winner ? "stays" : "draw, stays"}</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Promotion ladder</h2>
+    <p>Each bot challenges the rung above on its own seed. Win to climb; draw keeps the defender.</p>
+    <table><tr><th>Challenge</th><th>Score</th><th>Result</th></tr>${rows}</table></section>`;
+}
+// Oracle: perfect-information upper bound vs what each bot actually captures.
+function renderOracle() {
+  const orders = ordersFromSeed("duel-7").filter(o => o.ceiling > o.cost);
+  const bound = orders.reduce((s, o) => s + o.ceiling - o.cost, 0);
+  const rows = REFERENCE_BOTS.map(b => {
+    const log = runDuel(b, botById("sniper"), "duel-7");
+    return `<tr><td><b>${b.name}</b></td><td>${log.totalX}</td><td>${Math.round(100 * log.totalX / bound)}%</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Oracle bound — seed duel-7</h2>
+    <p>If one bot took every playable order at ceiling it would bank <b>${bound}</b> per playing. Capture rate shows how much of that impossible pie each bot really gets.</p>
+    <table><tr><th>Bot</th><th>Score vs Sniper</th><th>Capture</th></tr>${rows}</table></section>`;
+}
+// Clinic: diagnose the weakest bot and prescribe the fix.
+function renderClinic() {
+  const weak = botById("zufall");
+  const log = runDuel(weak, botById("sniper"), "duel-7");
+  const invalid = log.rows.filter(r => (r.seatA === weak.id && !r.validA && r.bidA != null) || (r.seatB === weak.id && !r.validB && r.bidB != null)).length;
+  const passes = log.rows.filter(r => (r.seatA === weak.id && r.bidA == null) || (r.seatB === weak.id && r.bidB == null)).length;
+  app.innerHTML = `<section class="panel"><h2>Bot clinic — ${weak.name}</h2>
+    <p>Seed duel-7 vs Sniper: ${log.totalX}–${log.totalY}. Diagnosis from the log itself:
+    ${invalid} invalid bids, ${passes} passes out of 60 orders.</p>
+    <div class="why">Prescription: clamp every bid into (cost, ceiling], reserve capacity for size-1 orders, and shade by scarcity — exactly what Taktik v2 does. Replay duel-7 after the fix and compare hashes.</div></section>`;
+}
+const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog, formats: renderFormats, regret: renderRegret, streaks: renderStreaks, scout: renderScout, whatif: renderWhatif, gauntlet: renderGauntlet, puzzle: renderPuzzle, archive: renderArchive, economy: renderEconomy, ladder: renderLadder, oracle: renderOracle, clinic: renderClinic };
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.screen === state.screen));
   (RENDER[state.screen] || renderArena)();
