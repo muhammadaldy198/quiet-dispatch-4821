@@ -8,9 +8,9 @@ const app = document.getElementById("app");
 const q = new URLSearchParams(location.search);
 const state = {
   screen: q.get("shot") || "arena",
-  botA: q.get("a") || "zufall-fix", botB: q.get("b") || "marge",
-  seed: q.get("seed") || "duel-7",
-  step: Number(q.get("step") || 17), playing: false, timer: null,
+  botA: q.get("a") || "taktik", botB: q.get("b") || "marge",
+  seed: q.get("seed") || "duel-3",
+  step: Number(q.get("step") || 15), playing: false, timer: null,
   replayStep: Number(q.get("step") || 23), imported: null, importMsg: "",
   cmpX: "taktik-v1", cmpY: "taktik",
 };
