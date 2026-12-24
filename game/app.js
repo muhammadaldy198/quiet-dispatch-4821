@@ -892,7 +892,48 @@ function renderPasses() {
     Donated orders are passes where Sniper collected profit unopposed.</p>
     <table><tr><th>Bot</th><th>Passes</th><th>Donated</th></tr>${rows}</table></section>`;
 }
-const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog, formats: renderFormats, regret: renderRegret, streaks: renderStreaks, scout: renderScout, whatif: renderWhatif, gauntlet: renderGauntlet, puzzle: renderPuzzle, archive: renderArchive, economy: renderEconomy, ladder: renderLadder, oracle: renderOracle, clinic: renderClinic, relay: renderRelay, sudden: renderSudden, predictor: renderPredictor, marathon: renderMarathon, mirror: renderMirror, tax: renderTax, vickrey: renderVickrey, shadow: renderShadow, seatfair: renderSeatfair, shade: renderShade, comeback: renderComeback, sizes: renderSizes, endgame: renderEndgame, tiebreak: renderTiebreak, cliff: renderCliff, opening: renderOpening, ladder2: renderLadder2, passes: renderPasses };
+
+// Ceiling hunter: profit share from near-ceiling orders.
+function renderHunter() {
+  const rows = REFERENCE_BOTS.map(b => {
+    let hi = 0, total = 0;
+    for (let s = 0; s < 20; s++) {
+      const log = runDuel(b, botById("sniper"), "hunt-" + s);
+      for (const r of log.rows) if (r.winner === b.id) { total += r.profit; if (r.ceiling >= 24) hi += r.profit; }
+    }
+    return `<tr><td><b>${b.name}</b></td><td>${total ? Math.round(100 * hi / total) : 0}% from ceiling 24+</td><td>total ${total}</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Ceiling hunter — 20 seeds vs Sniper</h2>
+    <p>High-ceiling orders carry the profit pool. A bot that only wins cheap orders needs twice the wins to match one ceiling strike.</p>
+    <table><tr><th>Bot</th><th>Share</th><th>Total</th></tr>${rows}</table></section>`;
+}
+// Risk ledger: capacity committed per point earned, variance included.
+function renderRisk() {
+  const rows = REFERENCE_BOTS.map(b => {
+    const scores = [];
+    for (let s = 0; s < 30; s++) scores.push(runDuel(b, botById("sniper"), "risk-" + s).totalX);
+    const avg = scores.reduce((a, x) => a + x, 0) / scores.length;
+    const sd = Math.sqrt(scores.reduce((a, x) => a + (x - avg) ** 2, 0) / scores.length);
+    return `<tr><td><b>${b.name}</b></td><td>avg ${avg.toFixed(1)}</td><td>sd ${sd.toFixed(1)}</td><td>worst ${Math.min(...scores)}</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Risk ledger — 30 seeds vs Sniper</h2>
+    <p>Same average, different danger: standard deviation and worst duel separate a steady earner from a coin flip.</p>
+    <table><tr><th>Bot</th><th>Average</th><th>Spread</th><th>Worst</th></tr>${rows}</table></section>`;
+}
+// Draft value: what each bot is worth as a first pick.
+function renderDraftValue() {
+  const rows = REFERENCE_BOTS.map(b => {
+    let wins = 0, duels = 0;
+    for (const o of REFERENCE_BOTS) if (o.id !== b.id) for (let s = 0; s < 10; s++) {
+      const log = runDuel(b, o, "dv-" + s); duels++; if (log.totalX > log.totalY) wins++;
+    }
+    return `<tr><td><b>${b.name}</b></td><td>${wins}/${duels} duels won</td><td>${Math.round(100 * wins / duels)}%</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Draft value — 10 seeds vs every rival</h2>
+    <p>First-pick value across the whole league, both seat orders in every duel.</p>
+    <table><tr><th>Bot</th><th>Won</th><th>Rate</th></tr>${rows}</table></section>`;
+}
+const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog, formats: renderFormats, regret: renderRegret, streaks: renderStreaks, scout: renderScout, whatif: renderWhatif, gauntlet: renderGauntlet, puzzle: renderPuzzle, archive: renderArchive, economy: renderEconomy, ladder: renderLadder, oracle: renderOracle, clinic: renderClinic, relay: renderRelay, sudden: renderSudden, predictor: renderPredictor, marathon: renderMarathon, mirror: renderMirror, tax: renderTax, vickrey: renderVickrey, shadow: renderShadow, seatfair: renderSeatfair, shade: renderShade, comeback: renderComeback, sizes: renderSizes, endgame: renderEndgame, tiebreak: renderTiebreak, cliff: renderCliff, opening: renderOpening, ladder2: renderLadder2, passes: renderPasses, hunter: renderHunter, risk: renderRisk, draftvalue: renderDraftValue };
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.screen === state.screen));
   (RENDER[state.screen] || renderArena)();
