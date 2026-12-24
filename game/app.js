@@ -691,7 +691,58 @@ function renderTax() {
     <p>A tax on spent capacity punishes size-hungry bots and rewards small-order discipline. Watch the order flip as the tax rises.</p>
     <table><tr><th>Tax</th><th>Net standings vs Sniper</th></tr>${rows}</table></section>`;
 }
-const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog, formats: renderFormats, regret: renderRegret, streaks: renderStreaks, scout: renderScout, whatif: renderWhatif, gauntlet: renderGauntlet, puzzle: renderPuzzle, archive: renderArchive, economy: renderEconomy, ladder: renderLadder, oracle: renderOracle, clinic: renderClinic, relay: renderRelay, sudden: renderSudden, predictor: renderPredictor, marathon: renderMarathon, mirror: renderMirror, tax: renderTax };
+
+// Second-price: Vickrey counterfactual — winner pays the rival bid, not its own.
+function renderVickrey() {
+  const rows = REFERENCE_BOTS.map(b => {
+    const log = runDuel(b, botById("sniper"), "duel-7");
+    let paid = 0, vickrey = 0, won = 0;
+    for (const r of log.rows) {
+      if (r.winner !== b.id) continue;
+      won++;
+      const mine = r.seatA === b.id ? r.bidA : r.bidB;
+      const rival = r.seatA === b.id ? r.bidB : r.bidA;
+      const rivalValid = r.seatA === b.id ? r.validB : r.validA;
+      paid += mine;
+      vickrey += rivalValid ? Math.min(mine, rival + 1) : r.cost + 1;
+    }
+    return `<tr><td><b>${b.name}</b></td><td>${won} orders</td><td>paid ${paid}</td><td>Vickrey ${vickrey}</td><td>saves ${paid - vickrey}</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Second-price counterfactual — seed duel-7 vs Sniper</h2>
+    <p>Same sealed bids, different payment rule: the winner pays one above the rival bid instead of its own.
+    The gap is the price of shading — bots that bid honestly under first-price bleed points here.</p>
+    <table><tr><th>Bot</th><th>Won</th><th>First-price</th><th>Second-price</th><th>Overpay</th></tr>${rows}</table></section>`;
+}
+// Shadow price: marginal value of one more capacity unit, knapsack bound per capacity.
+function renderShadow() {
+  const log = runDuel(botById("sniper"), botById("marge"), "duel-7");
+  const orders = log.rows.filter(r => r.playing === 0).map(r => ({ size: r.size, profit: r.ceiling - r.cost }));
+  const bound = cap => {
+    const dp = new Array(cap + 1).fill(0);
+    for (const o of orders) for (let c = cap; c >= o.size; c--) dp[c] = Math.max(dp[c], dp[c - o.size] + o.profit);
+    return dp[cap];
+  };
+  const rows = [16, 18, 20, 22, 24, 26, 28, 30].map(cap =>
+    `<tr><td>capacity ${cap}${cap === 24 ? " (rules)" : ""}</td><td>bound ${bound(cap)}</td><td>+1 unit worth ${bound(cap + 1) - bound(cap)}</td></tr>`).join("");
+  app.innerHTML = `<section class="panel"><h2>Shadow price of capacity — seed duel-7 orders</h2>
+    <p>Perfect-information knapsack bound as capacity grows. Where the marginal unit is worth 0, extra capacity is dead weight;
+    where it jumps, one unit flips which orders a bot can afford — and the rival loses them.</p>
+    <table><tr><th>Capacity</th><th>Profit bound</th><th>Marginal unit</th></tr>${rows}</table></section>`;
+}
+// Seat fairness: how much the fixed Seat A tie priority is worth across the league.
+function renderSeatfair() {
+  let ties = 0, orders = 0, seatAWins = 0, duels = 0;
+  for (let s = 0; s < 40; s++) for (const b of REFERENCE_BOTS) {
+    const log = runDuel(b, botById("sniper"), "seatfair-" + s);
+    duels++;
+    for (const r of log.rows) { orders++; if (r.validA && r.validB && r.bidA === r.bidB) ties++; if (r.winnerSeat === "A") seatAWins++; }
+  }
+  app.innerHTML = `<section class="panel"><h2>Seat fairness audit — ${duels} seeded duels</h2>
+    <p>Equal valid bids went to Seat A <b>${ties}</b> times out of ${orders} orders (${(100 * ties / orders).toFixed(1)}%).
+    Seat A claimed ${seatAWins} orders overall. Seats swap for playing two, so the tie edge cancels across a duel —
+    but inside one playing it is a real, priced advantage the brief makes us show.</p></section>`;
+}
+const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog, formats: renderFormats, regret: renderRegret, streaks: renderStreaks, scout: renderScout, whatif: renderWhatif, gauntlet: renderGauntlet, puzzle: renderPuzzle, archive: renderArchive, economy: renderEconomy, ladder: renderLadder, oracle: renderOracle, clinic: renderClinic, relay: renderRelay, sudden: renderSudden, predictor: renderPredictor, marathon: renderMarathon, mirror: renderMirror, tax: renderTax, vickrey: renderVickrey, shadow: renderShadow, seatfair: renderSeatfair };
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.screen === state.screen));
   (RENDER[state.screen] || renderArena)();
