@@ -48,3 +48,7 @@ table.compact td,table.compact th{padding:3px 8px;font-size:13.5px}
 .bidrange{position:absolute;top:8px;height:6px;background:#e8dcc0;border-radius:3px}
 .bidmark{position:absolute;top:3px;width:4px;height:16px;border-radius:2px}
 .bidmark.a{background:#1f7a6d}.bidmark.b{background:#c2541f}
+
+.more-screens{display:inline-block;vertical-align:top}
+.more-screens summary{cursor:pointer;background:#f2b33d;color:#14202a;font-weight:700;border-radius:999px;padding:8px 16px;list-style:none}
+.more-grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-width:900px}
