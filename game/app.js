@@ -37,7 +37,8 @@ function duelBoard(log, step) {
       <div class="ord">ORDER ${r.order} / 30</div><div class="size">${r.size} units</div>
       <div class="ceil">ceiling ${r.ceiling} pts</div><div>cost ${r.cost} pts (3/unit) · bid must be &gt; ${r.cost} and ≤ ${r.ceiling}</div>
       <div class="why">Why: ${esc(r.why)}${r.winner ? " — " + botById(r.winner).name + " spends " + r.size + " capacity, earns " + r.profit : ""}.</div></div>
-    ${card("B", nameB, r.bidB, r.validB, r.reasonB, r.capacityB, r.scoreB)}</div>`;
+    ${card("B", nameB, r.bidB, r.validB, r.reasonB, r.capacityB, r.scoreB)}</div>
+    <div class="tug"><span>${nameA} ${r.scoreA}</span><div class="tugbar"><i style="width:${r.scoreA + r.scoreB ? r.scoreA / (r.scoreA + r.scoreB) * 100 : 50}%"></i></div><span>${r.scoreB} ${nameB}</span></div>`;
 }
 function logTable(log, step) {
   const rows = log.rows.slice(0, step).slice(-9).map(r => `<tr class="${r.playing * 100 + r.order === log.rows[step - 1].playing * 100 + log.rows[step - 1].order ? "hl" : ""}">
