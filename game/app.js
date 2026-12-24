@@ -787,7 +787,50 @@ function renderSizes() {
     size-1/2 specialists survive to snipe the endgame while the rival sits capacity-poor.</p>
     <table><tr><th>Bot</th><th>size1</th><th>size2</th><th>size3</th><th>size4</th><th>size5</th></tr>${rows}</table></section>`;
 }
-const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog, formats: renderFormats, regret: renderRegret, streaks: renderStreaks, scout: renderScout, whatif: renderWhatif, gauntlet: renderGauntlet, puzzle: renderPuzzle, archive: renderArchive, economy: renderEconomy, ladder: renderLadder, oracle: renderOracle, clinic: renderClinic, relay: renderRelay, sudden: renderSudden, predictor: renderPredictor, marathon: renderMarathon, mirror: renderMirror, tax: renderTax, vickrey: renderVickrey, shadow: renderShadow, seatfair: renderSeatfair, shade: renderShade, comeback: renderComeback, sizes: renderSizes };
+
+// Endgame: who still has capacity when the last five orders land.
+function renderEndgame() {
+  const rows = REFERENCE_BOTS.map(b => {
+    let cap = 0, profit = 0, n = 0;
+    for (let s = 0; s < 20; s++) {
+      const log = runDuel(b, botById("sniper"), "end-" + s);
+      for (const r of log.rows) if (r.order >= 26) { n++; if (r.winner === b.id) profit += r.profit; cap += (r.seatA === b.id ? r.capacityA : r.capacityB); }
+    }
+    return `<tr><td><b>${b.name}</b></td><td>avg capacity ${(cap / n).toFixed(1)}</td><td>endgame profit ${profit}</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Endgame — last 5 orders, 20 seeds vs Sniper</h2>
+    <p>Capacity spent early cannot bid late. Bots that arrive at order 26 empty watch the rival take the closing orders unopposed.</p>
+    <table><tr><th>Bot</th><th>Capacity left</th><th>Profit</th></tr>${rows}</table></section>`;
+}
+// Tiebreak audit: equal valid bids and what Seat A priority is worth.
+function renderTiebreak() {
+  let ties = 0, profit = 0, duels = 0;
+  for (let s = 0; s < 40; s++) for (const b of REFERENCE_BOTS) {
+    const log = runDuel(b, botById("marge"), "tie-" + s); duels++;
+    for (const r of log.rows) if (r.validA && r.validB && r.bidA === r.bidB) { ties++; profit += r.profit; }
+  }
+  app.innerHTML = `<section class="panel"><h2>Tiebreak audit — ${duels} duels vs Marge</h2>
+    <p>Equal valid bids happened <b>${ties} times</b> and every one went to Seat A by the fixed priority shown in the arena,
+    worth <b>${profit} points</b> of profit. The seat swap hands that edge to the other bot in playing two.</p></section>`;
+}
+// Capacity cliff: the order where each bot typically runs dry.
+function renderCliff() {
+  const rows = REFERENCE_BOTS.map(b => {
+    let dry = 0, count = 0;
+    for (let s = 0; s < 20; s++) {
+      const log = runDuel(b, botById("sniper"), "cliff-" + s);
+      for (const r of log.rows.filter(x => x.playing === 0)) {
+        const cap = r.seatA === b.id ? r.capacityA : r.capacityB;
+        if (cap === 0) { dry += r.order; count++; break; }
+      }
+    }
+    return `<tr><td><b>${b.name}</b></td><td>${count ? "dry by order " + (dry / count).toFixed(1) : "never dry"}</td><td>${count}/20 playings</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Capacity cliff — 20 seeds vs Sniper</h2>
+    <p>The order where each bot's 24 capacity typically hits zero in playing one. Past the cliff every bid is a forced pass.</p>
+    <table><tr><th>Bot</th><th>Cliff</th><th>Frequency</th></tr>${rows}</table></section>`;
+}
+const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog, formats: renderFormats, regret: renderRegret, streaks: renderStreaks, scout: renderScout, whatif: renderWhatif, gauntlet: renderGauntlet, puzzle: renderPuzzle, archive: renderArchive, economy: renderEconomy, ladder: renderLadder, oracle: renderOracle, clinic: renderClinic, relay: renderRelay, sudden: renderSudden, predictor: renderPredictor, marathon: renderMarathon, mirror: renderMirror, tax: renderTax, vickrey: renderVickrey, shadow: renderShadow, seatfair: renderSeatfair, shade: renderShade, comeback: renderComeback, sizes: renderSizes, endgame: renderEndgame, tiebreak: renderTiebreak, cliff: renderCliff };
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.screen === state.screen));
   (RENDER[state.screen] || renderArena)();
