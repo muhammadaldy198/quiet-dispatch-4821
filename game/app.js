@@ -840,7 +840,59 @@ function renderCliff() {
     <p>The order where each bot's 24 capacity typically hits zero in playing one. Past the cliff every bid is a forced pass.</p>
     <table><tr><th>Bot</th><th>Cliff</th><th>Frequency</th></tr>${rows}</table></section>`;
 }
-const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog, formats: renderFormats, regret: renderRegret, streaks: renderStreaks, scout: renderScout, whatif: renderWhatif, gauntlet: renderGauntlet, puzzle: renderPuzzle, archive: renderArchive, economy: renderEconomy, ladder: renderLadder, oracle: renderOracle, clinic: renderClinic, relay: renderRelay, sudden: renderSudden, predictor: renderPredictor, marathon: renderMarathon, mirror: renderMirror, tax: renderTax, vickrey: renderVickrey, shadow: renderShadow, seatfair: renderSeatfair, shade: renderShade, comeback: renderComeback, sizes: renderSizes, endgame: renderEndgame, tiebreak: renderTiebreak, cliff: renderCliff };
+
+// Opening book: first five orders decide the capacity story.
+function renderOpening() {
+  const rows = REFERENCE_BOTS.map(b => {
+    let profit = 0, spent = 0;
+    for (let s = 0; s < 20; s++) {
+      const log = runDuel(b, botById("sniper"), "open-" + s);
+      for (const r of log.rows) if (r.order <= 5 && r.winner === b.id) { profit += r.profit; spent += r.size; }
+    }
+    return `<tr><td><b>${b.name}</b></td><td>opening profit ${profit}</td><td>capacity spent ${spent}</td><td>${spent ? (profit / spent).toFixed(2) : "0"} per unit</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Opening book — orders 1-5, 20 seeds vs Sniper</h2>
+    <p>Early orders are cheap information: the rival's bid level shows before capacity is committed.
+    Profit per capacity unit in the opening predicts who still bids at the end.</p>
+    <table><tr><th>Bot</th><th>Profit</th><th>Spent</th><th>Efficiency</th></tr>${rows}</table></section>`;
+}
+// Margin ladder: profit if every winning bid had been one point lower.
+function renderLadder2() {
+  const rows = REFERENCE_BOTS.map(b => {
+    let won = 0, saved = 0, lost = 0;
+    for (let s = 0; s < 20; s++) {
+      const log = runDuel(b, botById("sniper"), "lad2-" + s);
+      for (const r of log.rows) if (r.winner === b.id) {
+        won++; const rival = r.seatA === b.id ? r.bidB : r.bidA; const mine = r.seatA === b.id ? r.bidA : r.bidB;
+        if (rival === null || mine - 1 < rival) saved++; else lost++;
+      }
+    }
+    return `<tr><td><b>${b.name}</b></td><td>${won} won</td><td>${saved} survive -1</td><td>${lost} flip</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>One-point ladder — 20 seeds vs Sniper</h2>
+    <p>Lower every winning bid by one point: orders that survive were overbid, orders that flip were priced exactly right.
+    A bot with many survivors is leaving profit on the table.</p>
+    <table><tr><th>Bot</th><th>Won</th><th>Survive</th><th>Flip</th></tr>${rows}</table></section>`;
+}
+// Pass discipline: passes that saved capacity vs passes that donated orders.
+function renderPasses() {
+  const rows = REFERENCE_BOTS.map(b => {
+    let passes = 0, donated = 0;
+    for (let s = 0; s < 20; s++) {
+      const log = runDuel(b, botById("sniper"), "pass-" + s);
+      for (const r of log.rows) {
+        const mine = r.seatA === b.id ? r.bidA : r.bidB;
+        if (mine === null) { passes++; if (r.winner === "sniper") donated++; }
+      }
+    }
+    return `<tr><td><b>${b.name}</b></td><td>${passes} passes</td><td>${donated} donated to Sniper</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Pass discipline — 20 seeds vs Sniper</h2>
+    <p>A pass is only smart if the order was unprofitable or capacity was worth more later.
+    Donated orders are passes where Sniper collected profit unopposed.</p>
+    <table><tr><th>Bot</th><th>Passes</th><th>Donated</th></tr>${rows}</table></section>`;
+}
+const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog, formats: renderFormats, regret: renderRegret, streaks: renderStreaks, scout: renderScout, whatif: renderWhatif, gauntlet: renderGauntlet, puzzle: renderPuzzle, archive: renderArchive, economy: renderEconomy, ladder: renderLadder, oracle: renderOracle, clinic: renderClinic, relay: renderRelay, sudden: renderSudden, predictor: renderPredictor, marathon: renderMarathon, mirror: renderMirror, tax: renderTax, vickrey: renderVickrey, shadow: renderShadow, seatfair: renderSeatfair, shade: renderShade, comeback: renderComeback, sizes: renderSizes, endgame: renderEndgame, tiebreak: renderTiebreak, cliff: renderCliff, opening: renderOpening, ladder2: renderLadder2, passes: renderPasses };
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.screen === state.screen));
   (RENDER[state.screen] || renderArena)();
