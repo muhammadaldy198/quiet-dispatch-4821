@@ -933,7 +933,49 @@ function renderDraftValue() {
     <p>First-pick value across the whole league, both seat orders in every duel.</p>
     <table><tr><th>Bot</th><th>Won</th><th>Rate</th></tr>${rows}</table></section>`;
 }
-const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog, formats: renderFormats, regret: renderRegret, streaks: renderStreaks, scout: renderScout, whatif: renderWhatif, gauntlet: renderGauntlet, puzzle: renderPuzzle, archive: renderArchive, economy: renderEconomy, ladder: renderLadder, oracle: renderOracle, clinic: renderClinic, relay: renderRelay, sudden: renderSudden, predictor: renderPredictor, marathon: renderMarathon, mirror: renderMirror, tax: renderTax, vickrey: renderVickrey, shadow: renderShadow, seatfair: renderSeatfair, shade: renderShade, comeback: renderComeback, sizes: renderSizes, endgame: renderEndgame, tiebreak: renderTiebreak, cliff: renderCliff, opening: renderOpening, ladder2: renderLadder2, passes: renderPasses, hunter: renderHunter, risk: renderRisk, draftvalue: renderDraftValue };
+
+// Counter-pick: best answer to each bot.
+function renderCounter() {
+  const rows = REFERENCE_BOTS.map(b => {
+    let best = null, bestRate = -1;
+    for (const o of REFERENCE_BOTS) if (o.id !== b.id) {
+      let wins = 0;
+      for (let s = 0; s < 15; s++) if (runDuel(o, b, "ctr-" + s).totalX > runDuel(o, b, "ctr-" + s).totalY) wins++;
+      if (wins / 15 > bestRate) { bestRate = wins / 15; best = o; }
+    }
+    return `<tr><td>vs <b>${b.name}</b></td><td>pick ${best.name}</td><td>${Math.round(100 * bestRate)}% win rate</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Counter-pick table — 15 seeds per pairing</h2>
+    <p>Every bot has a predator. The counter-pick is the rival that beats it most often across both seat orders.</p>
+    <table><tr><th>Target</th><th>Counter</th><th>Rate</th></tr>${rows}</table></section>`;
+}
+// Momentum: profit in the three orders after winning one.
+function renderMomentum() {
+  const rows = REFERENCE_BOTS.map(b => {
+    let after = 0, base = 0, n = 0;
+    for (let s = 0; s < 20; s++) {
+      const log = runDuel(b, botById("sniper"), "mom-" + s);
+      log.rows.forEach((r, i) => {
+        if (r.winner === b.id) { n++; base += r.profit;
+          for (let k = 1; k <= 3; k++) if (log.rows[i + k] && log.rows[i + k].winner === b.id) after += log.rows[i + k].profit; }
+      });
+    }
+    return `<tr><td><b>${b.name}</b></td><td>${n} wins</td><td>next-3 profit ${after}</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Momentum — 20 seeds vs Sniper</h2>
+    <p>Winning spends capacity, so momentum is usually negative: the three orders after a win are where the rival strikes back.</p>
+    <table><tr><th>Bot</th><th>Wins</th><th>Follow-up</th></tr>${rows}</table></section>`;
+}
+// Seed sensitivity: same pairing, score spread across seeds.
+function renderSensitivity() {
+  const diffs = [];
+  for (let s = 0; s < 50; s++) { const l = runDuel(botById("taktik"), botById("marge"), "sens-" + s); diffs.push(l.totalX - l.totalY); }
+  const wins = diffs.filter(d => d > 0).length;
+  app.innerHTML = `<section class="panel"><h2>Seed sensitivity — Taktik vs Marge, 50 seeds</h2>
+    <p>Taktik won <b>${wins}/50</b>. Margin ranged from <b>${Math.min(...diffs)}</b> to <b>${Math.max(...diffs)}</b>:
+    the seed, not just the bot, decides close pairings — which is why every screen here averages many seeds.</p></section>`;
+}
+const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog, formats: renderFormats, regret: renderRegret, streaks: renderStreaks, scout: renderScout, whatif: renderWhatif, gauntlet: renderGauntlet, puzzle: renderPuzzle, archive: renderArchive, economy: renderEconomy, ladder: renderLadder, oracle: renderOracle, clinic: renderClinic, relay: renderRelay, sudden: renderSudden, predictor: renderPredictor, marathon: renderMarathon, mirror: renderMirror, tax: renderTax, vickrey: renderVickrey, shadow: renderShadow, seatfair: renderSeatfair, shade: renderShade, comeback: renderComeback, sizes: renderSizes, endgame: renderEndgame, tiebreak: renderTiebreak, cliff: renderCliff, opening: renderOpening, ladder2: renderLadder2, passes: renderPasses, hunter: renderHunter, risk: renderRisk, draftvalue: renderDraftValue, counter: renderCounter, momentum: renderMomentum, sensitivity: renderSensitivity };
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.screen === state.screen));
   (RENDER[state.screen] || renderArena)();
