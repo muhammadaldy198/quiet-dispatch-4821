@@ -54,6 +54,16 @@ function transport(step, max, idp) {
     <button class="btn" data-act="${idp}-end">Finish ⏭</button>
     <div class="prog"><i style="width:${step / max * 100}%"></i></div><b>Order ${step} / ${max}</b></div>`;
 }
+
+// Order queue: all 30 orders of the current playing, won/lost/current at a glance.
+function orderQueueStrip(log, step) {
+  const cur = log.rows[Math.min(step, 60) - 1] || log.rows[0];
+  const cells = log.rows.filter(r => r.playing === cur.playing).map(r => {
+    const cls = r.order === cur.order ? "now" : r.order < cur.order ? (r.winner ? (r.winnerSeat === "A" ? "wonA" : "wonB") : "nobody") : "todo";
+    return `<span class="qcell ${cls}" title="order ${r.order}: ${r.size}u ceiling ${r.ceiling}">${r.size}</span>`;
+  }).join("");
+  return `<div class="queue"><b>Playing ${cur.playing} order queue</b> ${cells} <span class="qlegend">teal = Seat A won, orange = Seat B won, grey = nobody, ring = current</span></div>`;
+}
 function renderArena() {
   app.innerHTML = `<section class="panel">${seedHash(arenaLog)}
     <div class="controls"><label>Bot A<select id="botA">${botOptions(state.botA)}</select></label>
@@ -61,7 +71,7 @@ function renderArena() {
     <label>Seed<input id="seed" value="${esc(state.seed)}"></label>
     <button class="btn primary" data-act="new-duel">Start duel</button>
     <span>${botById(state.botA).blurb}</span></div>
-    ${duelBoard(arenaLog, state.step)}${transport(state.step, 60, "arena")}${logTable(arenaLog, state.step)}</section>`;
+    ${duelBoard(arenaLog, state.step)}${orderQueueStrip(arenaLog, state.step)}${transport(state.step, 60, "arena")}${logTable(arenaLog, state.step)}</section>`;
 }
 function renderReplay() {
   const log = state.imported || arenaLog;

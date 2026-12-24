@@ -52,3 +52,9 @@ table.compact td,table.compact th{padding:3px 8px;font-size:13.5px}
 .more-screens{display:inline-block;vertical-align:top}
 .more-screens summary{cursor:pointer;background:#f2b33d;color:#14202a;font-weight:700;border-radius:999px;padding:8px 16px;list-style:none}
 .more-grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-width:900px}
+
+.queue{display:flex;align-items:center;gap:3px;flex-wrap:wrap;margin:10px 0;font-size:13px}
+.qcell{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;background:#e8e2d2;color:#5a5344;font-weight:700}
+.qcell.wonA{background:#1f7a6d;color:#fff}.qcell.wonB{background:#c2541f;color:#fff}
+.qcell.nobody{background:#b9b2a0;color:#fff}.qcell.now{outline:3px solid #f2b33d;background:#14202a;color:#f2b33d}
+.qlegend{color:#5a5344;margin-left:8px}
