@@ -742,7 +742,52 @@ function renderSeatfair() {
     Seat A claimed ${seatAWins} orders overall. Seats swap for playing two, so the tie edge cancels across a duel —
     but inside one playing it is a real, priced advantage the brief makes us show.</p></section>`;
 }
-const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog, formats: renderFormats, regret: renderRegret, streaks: renderStreaks, scout: renderScout, whatif: renderWhatif, gauntlet: renderGauntlet, puzzle: renderPuzzle, archive: renderArchive, economy: renderEconomy, ladder: renderLadder, oracle: renderOracle, clinic: renderClinic, relay: renderRelay, sudden: renderSudden, predictor: renderPredictor, marathon: renderMarathon, mirror: renderMirror, tax: renderTax, vickrey: renderVickrey, shadow: renderShadow, seatfair: renderSeatfair };
+
+// Shading curve: how far below ceiling each bot bids on orders it wins.
+function renderShade() {
+  const rows = REFERENCE_BOTS.map(b => {
+    let gap = 0, won = 0, profit = 0;
+    for (let s = 0; s < 20; s++) {
+      const log = runDuel(b, botById("sniper"), "shade-" + s);
+      for (const r of log.rows) if (r.winner === b.id) { won++; profit += r.profit; gap += r.ceiling - (r.seatA === b.id ? r.bidA : r.bidB); }
+    }
+    return `<tr><td><b>${b.name}</b></td><td>${won} won</td><td>avg shade ${(gap / Math.max(1, won)).toFixed(1)}</td><td>avg profit ${(profit / Math.max(1, won)).toFixed(1)}</td></tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Bid shading curve — 20 seeds vs Sniper</h2>
+    <p>Shade is ceiling minus winning bid: profit kept per order, but every point of shade risks losing the order to a lower rival bid.
+    The table prices that trade-off per bot.</p>
+    <table><tr><th>Bot</th><th>Won</th><th>Shade</th><th>Profit/order</th></tr>${rows}</table></section>`;
+}
+// Comeback: how often a first-playing deficit is overturned after the seat swap.
+function renderComeback() {
+  let behind = 0, recovered = 0, biggest = 0;
+  for (let s = 0; s < 60; s++) {
+    const log = runDuel(botById("taktik"), botById("sniper"), "comeback-" + s);
+    const first = log.rows.filter(r => r.playing === 0);
+    const lead = first.reduce((sum, r) => sum + (r.winner === "taktik" ? r.profit : r.winner === "sniper" ? -r.profit : 0), 0);
+    if (lead < 0) { behind++; if (log.totalX > log.totalY) { recovered++; biggest = Math.max(biggest, -lead); } }
+  }
+  app.innerHTML = `<section class="panel"><h2>Comeback rate — Taktik vs Sniper, 60 seeds</h2>
+    <p>Taktik trailed after playing one in <b>${behind}/60</b> duels and still won <b>${recovered}</b> of them.
+    Biggest overturned deficit: <b>${biggest} points</b>. The seat swap is the comeback engine — Seat A tie priority changes hands.</p></section>`;
+}
+// Size specialist: profit share by order size, who owns which shelf.
+function renderSizes() {
+  const rows = REFERENCE_BOTS.map(b => {
+    const bySize = [0,0,0,0,0,0];
+    for (let s = 0; s < 20; s++) {
+      const log = runDuel(b, botById("sniper"), "sizes-" + s);
+      for (const r of log.rows) if (r.winner === b.id) bySize[r.size] += r.profit;
+    }
+    const total = bySize.reduce((a, x) => a + x, 0) || 1;
+    return `<tr><td><b>${b.name}</b></td>${[1,2,3,4,5].map(z => `<td>${Math.round(100 * bySize[z] / total)}%</td>`).join("")}</tr>`;
+  }).join("");
+  app.innerHTML = `<section class="panel"><h2>Order-size specialization — 20 seeds vs Sniper</h2>
+    <p>Share of profit by order size. A bot living on size-5 orders burns capacity fast and starves late;
+    size-1/2 specialists survive to snipe the endgame while the rival sits capacity-poor.</p>
+    <table><tr><th>Bot</th><th>size1</th><th>size2</th><th>size3</th><th>size4</th><th>size5</th></tr>${rows}</table></section>`;
+}
+const RENDER = { arena: renderArena, replay: renderReplay, leaderboard: renderLeaderboard, compare: renderCompare, developer: renderDeveloper, audit: renderAudit, lab: renderLab, cup: renderCup, bidmap: renderBidmap, season: renderSeason, play: renderPlay, cast: renderCast, planner: renderPlanner, seeds: renderSeeds, elo: renderElo, rivalry: renderRivalry, draft: renderDraft, handicap: renderHandicap, fog: renderFog, formats: renderFormats, regret: renderRegret, streaks: renderStreaks, scout: renderScout, whatif: renderWhatif, gauntlet: renderGauntlet, puzzle: renderPuzzle, archive: renderArchive, economy: renderEconomy, ladder: renderLadder, oracle: renderOracle, clinic: renderClinic, relay: renderRelay, sudden: renderSudden, predictor: renderPredictor, marathon: renderMarathon, mirror: renderMirror, tax: renderTax, vickrey: renderVickrey, shadow: renderShadow, seatfair: renderSeatfair, shade: renderShade, comeback: renderComeback, sizes: renderSizes };
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.screen === state.screen));
   (RENDER[state.screen] || renderArena)();
