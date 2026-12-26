@@ -1,6 +1,6 @@
 [
   { "name": "1-arena.jpg", "query": "?shot=arena&seed=duel-3&step=15" },
-  { "name": "2-replay.jpg", "query": "?shot=replay&seed=duel-3&step=47" },
+  { "name": "2-replay.jpg", "query": "?shot=replay&seed=duel-3&step=45" },
   { "name": "3-leaderboard.jpg", "query": "?shot=leaderboard" },
   { "name": "4-compare.jpg", "query": "?shot=compare" }
 ]
