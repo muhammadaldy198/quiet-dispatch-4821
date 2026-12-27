@@ -40,7 +40,7 @@ th{background:#10242b;color:#f7f3e8}tr.hl{background:#ffe9b8;font-weight:800}tr.
 pre{background:#10242b;color:#c9f2e4;padding:14px;border-radius:12px;overflow:auto;font-size:14px;line-height:1.45}
 textarea{width:100%;min-height:110px;font-family:ui-monospace,Menlo,monospace;font-size:12px}
 footer{color:#bcd3da;text-align:center;padding:8px 20px 18px;font-size:13px}
-.pill{display:inline-block;background:#10242b;color:#f2b33d;font-weight:800;border-radius:999px;padding:3px 10px}
+.pill{display:inline-block;background:#10242b;color:#f2b33d;font-weight:900;font-size:20px;border-radius:999px;padding:6px 16px}
 @media(max-width:900px){.board,.grid2,.grid3{grid-template-columns:1fr}.seedhash .val{font-size:32px}}
 
 table.compact td,table.compact th{padding:3px 8px;font-size:13.5px}
