@@ -19,7 +19,7 @@ select,input,textarea{font:inherit;padding:9px 10px;border:2px solid #10242b;bor
 .botcard{border-radius:16px;padding:14px;color:#fff;position:relative;overflow:hidden}
 .botcard.a{background:#14707e}.botcard.b{background:#c24a24}
 .botcard h2{margin:0;font-size:32px}.botcard .seat{font-weight:900;letter-spacing:2px;opacity:.9}
-.botcard .big{font-size:64px;font-weight:900;line-height:1;font-family:ui-monospace,Menlo,monospace}
+.botcard .big{font-size:84px;font-weight:900;line-height:1;font-family:ui-monospace,Menlo,monospace}
 .botcard .sub{font-size:15px;opacity:.95}
 .capbar{height:18px;background:#0005;border-radius:999px;overflow:hidden;margin:8px 0 4px}
 .capbar i{display:block;height:100%;background:#f2b33d}
